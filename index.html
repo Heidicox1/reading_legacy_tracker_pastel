@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reading Legacy Tracker</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            /* Light Mode - Soft Pastel */
+            --primary: #cfa6e8;
+            --secondary: #8fd3ff;
+            --accent: #f7cfe0;
+            --sage: #dff5ec;
+            --cream: #fffafc;
+            --dark: #7c5163;
+            --text-primary: #4e3e45;
+            --text-secondary: #7a6a72;
+            --border: #f1dce9;
+            --success: #b8e6d3;
+            --highlight: #ffd6e8;
+            --bg-primary: #ffffff;
+            --bg-secondary: #fdf7fb;
+            --card-shadow: rgba(207, 166, 232, 0.12);
+        }
+
+        :root.dark-mode {
+            /* Dark Mode - Soft Pastel Adapted */
+            --primary: #deb5f0;
+            --secondary: #a8deff;
+            --accent: #f9dae8;
+            --sage: #e6f9f1;
+            --cream: #2a2225;
+            --dark: #1f1719;
+            --text-primary: #f5f1f3;
+            --text-secondary: #d4c9cf;
+            --border: #4a3d47;
+            --success: #c5f0e0;
+            --highlight: #ffe8f5;
+            --bg-primary: #1f1719;
+            --bg-secondary: #2a2225;
+            --card-shadow: rgba(0, 0, 0, 0.3);
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Helvetica Neue', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(180deg, var(--cream) 0%, var(--bg-secondary) 100%);
+            color: var(--text-primary);
+            line-height: 1.6;
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Header */
+        header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            padding: 28px;
+            border-radius: 18px;
+            box-shadow: 0 10px 30px var(--card-shadow);
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: white;
+            transition: all 0.3s ease;
+        }
+
+        header h1 {
+            font-size: 32px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        header .subtitle {
+            font-size: 14px;
+            opacity: 0.95;
+            margin-top: 4px;
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .dark-mode-toggle {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            padding: 10px 14px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .dark-mode-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-1px);
+        }
+
+        /* Navigation Tabs */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+            background: var(--bg-primary);
+            padding: 10px;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            transition: all 0.3s ease;
+        }
+
+        .tab-button {
+            padding: 10px 16px;
+            border-radius: 20px;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            font-size: 13px;
+            color: var(--text-secondary);
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .tab-button.active {
+            background: linear-gradient(135deg, rgba(207, 166, 232, 0.15) 0%, rgba(143, 211, 255, 0.15) 100%);
+            color: var(--text-primary);
+            border: 1px solid var(--primary);
+        }
+
+        .tab-button:hover:not(.active) {
+            color: var(--text-primary);
+            background: rgba(207, 166, 232, 0.08);
+        }
+
+        /* Tab Content */
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* Dashboard Grid */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+
+        .stat-card {
+            background: var(--bg-primary);
+            padding: 22px;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            text-align: center;
+            box-shadow: 0 6px 18px var(--card-shadow);
+            transition: all 0.3s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 28px var(--card-shadow);
+        }
+
+        .stat-card .value {
+            font-size: 36px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin: 12px 0;
+            letter-spacing: -1px;
+        }
+
+        .stat-card .label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            font-weight: 600;
+        }
+
+        /* Buttons */
+        button, .btn {
+            padding: 12px 18px;
+            border-radius: 12px;
+            border: none;
+            background: linear-gradient(135deg, rgba(207, 166, 232, 0.15) 0%, rgba(143, 211, 255, 0.15) 100%);
+            color: var(--text-primary);
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        button:hover, .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px var(--card-shadow);
+        }
+
+        button.primary, .btn.primary {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            box-shadow: 0 6px 18px rgba(207, 166, 232, 0.25);
+        }
+
+        button.primary:hover, .btn.primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 28px rgba(207, 166, 232, 0.3);
+        }
+
+        button.secondary {
+            background: linear-gradient(135deg, var(--highlight) 0%, var(--accent) 100%);
+            color: var(--dark);
+        }
+
+        button.secondary:hover {
+            transform: translateY(-2px);
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(124, 81, 99, 0.45);
+            animation: fadeIn 0.2s;
+        }
+
+        .modal.open {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: var(--bg-primary);
+            padding: 32px;
+            border-radius: 16px;
+            width: 90%;
+            max-width: 550px;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 12px 48px var(--card-shadow);
+            border: 1px solid var(--border);
+            transition: all 0.3s ease;
+        }
+
+        .modal-header {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 24px;
+            color: var(--primary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-close {
+            cursor: pointer;
+            font-size: 28px;
+            color: var(--text-secondary);
+            background: none;
+            border: none;
+            padding: 0;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Forms */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        input[type="date"],
+        input[type="file"],
+        textarea,
+        select {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: inherit;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            transition: all 0.3s;
+        }
+
+        input[type="text"]:focus,
+        input[type="number"]:focus,
+        input[type="date"]:focus,
+        input[type="file"]:focus,
+        textarea:focus,
+        select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(207, 166, 232, 0.15);
+            background: var(--bg-primary);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        /* File Input Styling */
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+        }
+
+        .file-input-wrapper input[type="file"] {
+            position: absolute;
+            left: -9999px;
+        }
+
+        .file-input-label {
+            display: block;
+            padding: 24px;
+            text-align: center;
+            border: 2px dashed var(--border);
+            border-radius: 8px;
+            background: rgba(207, 166, 232, 0.08);
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .file-input-label:hover {
+            border-color: var(--primary);
+            background: rgba(207, 166, 232, 0.12);
+        }
+
+        .file-input-label.has-file {
+            border-style: solid;
+            background: rgba(184, 230, 211, 0.12);
+            border-color: var(--success);
+        }
+
+        #coverPreview {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-bottom: 12px;
+        }
+
+        /* Star Rating */
+        .star-rating {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .star {
+            font-size: 36px;
+            cursor: pointer;
+            color: #e8d5e8;
+            transition: all 0.2s;
+        }
+
+        .star.selected {
+            color: var(--highlight);
+            transform: scale(1.1);
+        }
+
+        .star:hover {
+            color: var(--highlight);
+            transform: scale(1.15);
+        }
+
+        /* Book Grid */
+        .book-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .book-card {
+            background: var(--bg-primary);
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            box-shadow: 0 6px 18px var(--card-shadow);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .book-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 28px var(--card-shadow);
+        }
+
+        .book-cover {
+            width: 100%;
+            height: 220px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 11px;
+            text-align: center;
+            padding: 12px;
+            font-weight: 600;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .book-cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        .book-cover-text {
+            position: relative;
+            z-index: 1;
+        }
+
+        .book-info {
+            padding: 14px;
+        }
+
+        .book-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 6px;
+            line-height: 1.3;
+        }
+
+        .book-author {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+        }
+
+        .book-rating {
+            font-size: 13px;
+            color: var(--highlight);
+            font-weight: 600;
+        }
+
+        /* Chart Container */
+        .chart-container {
+            background: var(--bg-primary);
+            padding: 20px;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            margin-bottom: 20px;
+            height: 400px;
+            box-shadow: 0 8px 24px var(--card-shadow);
+            transition: all 0.3s ease;
+        }
+
+        .chart-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 18px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Emotion Tags */
+        .emotion-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .emotion-pill {
+            padding: 9px 14px;
+            border: 1px solid var(--border);
+            background: var(--bg-secondary);
+            border-radius: 20px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .emotion-pill:hover {
+            border-color: var(--primary);
+            background: rgba(207, 166, 232, 0.1);
+        }
+
+        .emotion-pill.selected {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        /* Insight Cards */
+        .insight-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .insight-card {
+            background: var(--bg-primary);
+            padding: 22px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            box-shadow: 0 6px 18px var(--card-shadow);
+            transition: all 0.3s;
+        }
+
+        .insight-card h3 {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .insight-card p {
+            font-size: 14px;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        /* Memoir Section */
+        .memoir-container {
+            background: linear-gradient(135deg, rgba(207, 166, 232, 0.08) 0%, rgba(143, 211, 255, 0.08) 100%);
+            padding: 28px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            margin-bottom: 24px;
+            transition: all 0.3s ease;
+        }
+
+        .memoir-text {
+            font-size: 15px;
+            line-height: 1.8;
+            color: var(--text-primary);
+            margin-bottom: 16px;
+        }
+
+        /* Quote Card */
+        .quote-card {
+            background: var(--bg-primary);
+            padding: 20px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            margin-bottom: 16px;
+            border-left: 4px solid var(--highlight);
+            box-shadow: 0 6px 18px var(--card-shadow);
+            transition: all 0.3s;
+        }
+
+        .quote-text {
+            font-style: italic;
+            font-size: 15px;
+            color: var(--text-primary);
+            margin-bottom: 12px;
+            line-height: 1.6;
+        }
+
+        .quote-attribution {
+            font-size: 13px;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .quote-meta {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 8px;
+        }
+
+        /* Reflection Cards */
+        .reflection-card {
+            background: var(--bg-primary);
+            padding: 22px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            margin-bottom: 16px;
+            box-shadow: 0 6px 18px var(--card-shadow);
+            transition: all 0.3s;
+        }
+
+        .reflection-card h3 {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 12px;
+        }
+
+        /* Search & Filter */
+        .search-bar {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+
+        .search-bar input,
+        .search-bar select {
+            padding: 12px 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 14px;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            flex: 1;
+            min-width: 200px;
+            transition: all 0.3s;
+        }
+
+        .search-bar input:focus,
+        .search-bar select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(207, 166, 232, 0.15);
+        }
+
+        /* Yearly Summary */
+        .yearly-summary {
+            background: linear-gradient(135deg, rgba(207, 166, 232, 0.1) 0%, rgba(143, 211, 255, 0.1) 100%);
+            padding: 24px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            margin-bottom: 24px;
+        }
+
+        .yearly-summary h3 {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 16px;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .summary-item {
+            background: var(--bg-primary);
+            padding: 16px;
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid var(--border);
+        }
+
+        .summary-item .value {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin: 8px 0;
+        }
+
+        .summary-item .label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Utility Classes */
+        .hidden {
+            display: none;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        .mt-20 {
+            margin-top: 20px;
+        }
+
+        .mb-20 {
+            margin-bottom: 20px;
+        }
+
+        .gap-8 {
+            gap: 8px;
+        }
+
+        .gap-12 {
+            gap: 12px;
+        }
+
+        .flex {
+            display: flex;
+        }
+
+        .flex-between {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .flex-col {
+            flex-direction: column;
+        }
+
+        h2 {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 20px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            header {
+                flex-direction: column;
+                text-align: center;
+                gap: 16px;
+                padding: 24px;
+            }
+
+            header h1 {
+                font-size: 26px;
+            }
+
+            .header-controls {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .dashboard-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .tabs {
+                gap: 8px;
+                font-size: 12px;
+            }
+
+            .tab-button {
+                padding: 9px 12px;
+                font-size: 12px;
+            }
+
+            .modal-content {
+                width: 95%;
+                padding: 24px;
+            }
+
+            .book-grid {
+                grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1>📚 Reading Legacy</h1>
+                <div class="subtitle">Track books. Capture emotions. Build your memoir.</div>
+            </div>
+            <div class="header-controls">
+                <button class="dark-mode-toggle" onclick="toggleDarkMode()">🌙 Dark Mode</button>
+                <button class="primary" onclick="openQuickAddModal()">+ Just Finished</button>
+            </div>
+        </header>
+
+        <!-- Tabs -->
+        <div class="tabs">
+            <button class="tab-button active" onclick="switchTab('dashboard')">Dashboard</button>
+            <button class="tab-button" onclick="switchTab('library')">Library</button>
+            <button class="tab-button" onclick="switchTab('memoir')">My Memoir</button>
+            <button class="tab-button" onclick="switchTab('patterns')">Patterns</button>
+            <button class="tab-button" onclick="switchTab('quotes')">Quote Database</button>
+            <button class="tab-button" onclick="switchTab('reflection')">Reflection Hub</button>
+            <button class="tab-button" onclick="switchTab('settings')">Settings</button>
+        </div>
+
+        <!-- DASHBOARD TAB -->
+        <div id="dashboard" class="tab-content active">
+            <div class="dashboard-grid">
+                <div class="stat-card">
+                    <div class="label">Books Completed</div>
+                    <div class="value" id="stat-books">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Average Rating</div>
+                    <div class="value" id="stat-rating">0.0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Changed Me</div>
+                    <div class="value" id="stat-changed">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Total Quotes</div>
+                    <div class="value" id="stat-quotes">0</div>
+                </div>
+            </div>
+
+            <div class="chart-container">
+                <div class="chart-title">Emotional Journey Timeline</div>
+                <canvas id="emotionChart"></canvas>
+            </div>
+
+            <div class="chart-container">
+                <div class="chart-title">Genre Distribution</div>
+                <canvas id="genreChart" style="height: 300px;"></canvas>
+            </div>
+
+            <div class="flex gap-12" style="margin-top: 20px;">
+                <button class="primary" onclick="openQuickAddModal()">Add a Book</button>
+                <button onclick="generateMemoir()">Generate My Memoir</button>
+            </div>
+        </div>
+
+        <!-- LIBRARY TAB -->
+        <div id="library" class="tab-content">
+            <div class="flex-between mb-20">
+                <h2>Your Library</h2>
+                <div style="display: flex; gap: 8px;">
+                    <select id="filterStatus" onchange="updateLibrary()">
+                        <option value="">All Status</option>
+                        <option value="reading">Currently Reading</option>
+                        <option value="completed">Completed</option>
+                        <option value="dnf">DNF</option>
+                    </select>
+                    <select id="filterGenre" onchange="updateLibrary()">
+                        <option value="">All Genres</option>
+                    </select>
+                </div>
+            </div>
+            <div class="book-grid" id="bookGrid"></div>
+        </div>
+
+        <!-- MEMOIR TAB -->
+        <div id="memoir" class="tab-content">
+            <h2>Your Reading Memoir</h2>
+            <div id="yearlyContainer" style="margin-bottom: 24px;"></div>
+            <div class="memoir-container" id="memoirContent">
+                <p style="color: var(--text-secondary); text-align: center;">No books logged yet. Add your first book to generate your memoir.</p>
+            </div>
+            <div style="display: flex; gap: 12px;">
+                <button class="primary" onclick="generateMemoir()">Generate Memoir</button>
+                <button onclick="exportMemoirPDF()">Export as PDF</button>
+            </div>
+        </div>
+
+        <!-- PATTERNS TAB -->
+        <div id="patterns" class="tab-content">
+            <h2>Your Reading Patterns</h2>
+            <div class="insight-grid" id="insightGrid"></div>
+        </div>
+
+        <!-- QUOTE DATABASE TAB -->
+        <div id="quotes" class="tab-content">
+            <h2>Quote Database</h2>
+            <div class="search-bar">
+                <input type="text" id="quoteSearch" placeholder="Search quotes..." onkeyup="filterQuotes()">
+                <select id="quoteFilter" onchange="filterQuotes()">
+                    <option value="">All Emotions</option>
+                    <option value="Joy">Joy</option>
+                    <option value="Sadness">Sadness</option>
+                    <option value="Awe">Awe</option>
+                    <option value="Comfort">Comfort</option>
+                    <option value="Transformative">Transformative</option>
+                    <option value="Thought-Provoking">Thought-Provoking</option>
+                    <option value="Unsettling">Unsettling</option>
+                    <option value="Inspiration">Inspiration</option>
+                </select>
+            </div>
+            <div id="quoteDatabase"></div>
+        </div>
+
+        <!-- REFLECTION HUB TAB -->
+        <div id="reflection" class="tab-content">
+            <h2>Reflection Hub</h2>
+            <div id="reflectionContainer"></div>
+        </div>
+
+        <!-- SETTINGS TAB -->
+        <div id="settings" class="tab-content">
+            <h2>Settings</h2>
+            <div style="background: var(--bg-primary); padding: 24px; border-radius: 12px; border: 1px solid var(--border);">
+                <h3 style="font-size: 14px; font-weight: 700; margin-bottom: 16px; color: var(--primary);">Data Management</h3>
+                <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                    <button onclick="exportData()">Export All Data (JSON)</button>
+                    <button onclick="importData()">Import Data</button>
+                    <button onclick="clearAllData()" style="background: #fcebeb; color: #a32d2d; border: 1px solid #f7cfe0;">Clear All Data</button>
+                </div>
+                <p style="font-size: 12px; color: var(--text-secondary); margin-top: 16px;">Your data is stored locally in your browser. Back it up regularly.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- QUICK ADD MODAL -->
+    <div id="quickAddModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                Just Finished a Book?
+                <button class="modal-close" onclick="closeModal('quickAddModal')">×</button>
+            </div>
+            <form id="quickAddForm" onsubmit="handleQuickAdd(event)">
+                <div class="form-group">
+                    <label>Book Cover Image (Optional)</label>
+                    <div class="file-input-wrapper">
+                        <input type="file" id="coverImage" accept="image/*" onchange="previewCover()">
+                        <label for="coverImage" class="file-input-label" id="fileLabel">
+                            <div style="font-size: 28px; margin-bottom: 8px;">📷</div>
+                            <div>Click or drag image here</div>
+                        </label>
+                        <img id="coverPreview" class="hidden">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Book Title *</label>
+                    <input type="text" id="quickTitle" required>
+                </div>
+                <div class="form-group">
+                    <label>Author *</label>
+                    <input type="text" id="quickAuthor" required>
+                </div>
+                <div class="form-group">
+                    <label>Genre *</label>
+                    <select id="quickGenre" required>
+                        <option value="">Select Genre</option>
+                        <option value="Romance">Romance</option>
+                        <option value="Fantasy">Fantasy</option>
+                        <option value="Sci-Fi">Sci-Fi</option>
+                        <option value="Mystery">Mystery</option>
+                        <option value="Non-Fiction">Non-Fiction</option>
+                        <option value="Literary">Literary</option>
+                        <option value="Horror">Horror</option>
+                        <option value="Memoir">Memoir</option>
+                        <option value="YA">YA</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Your Rating *</label>
+                    <div class="star-rating" id="quickStars">
+                        <span class="star" onclick="setRating(1, 'quickStars')">★</span>
+                        <span class="star" onclick="setRating(2, 'quickStars')">★</span>
+                        <span class="star" onclick="setRating(3, 'quickStars')">★</span>
+                        <span class="star" onclick="setRating(4, 'quickStars')">★</span>
+                        <span class="star" onclick="setRating(5, 'quickStars')">★</span>
+                    </div>
+                    <input type="hidden" id="quickRating" value="0">
+                </div>
+                <div class="form-group">
+                    <label>Status</label>
+                    <select id="quickStatus">
+                        <option value="completed">Completed</option>
+                        <option value="reading">Currently Reading</option>
+                        <option value="dnf">Did Not Finish</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; text-transform: none; font-weight: 500;">
+                        <input type="checkbox" id="quickReflection"> Mark for deep reflection
+                    </label>
+                </div>
+                <div style="display: flex; gap: 12px; margin-top: 28px;">
+                    <button type="submit" class="primary">Save Book</button>
+                    <button type="button" onclick="closeModal('quickAddModal')">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- BOOK DETAIL MODAL -->
+    <div id="bookDetailModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                Book Details
+                <button class="modal-close" onclick="closeModal('bookDetailModal')">×</button>
+            </div>
+            <div id="bookDetailContent"></div>
+        </div>
+    </div>
+
+    <!-- REFLECTION MODAL -->
+    <div id="reflectionModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                Reflect on This Book
+                <button class="modal-close" onclick="closeModal('reflectionModal')">×</button>
+            </div>
+            <form id="reflectionForm" onsubmit="handleReflection(event)">
+                <div class="form-group">
+                    <label>How did this book make you feel? *</label>
+                    <div class="emotion-pills" id="emotionPills"></div>
+                    <input type="hidden" id="reflectionEmotion" required>
+                </div>
+                <div class="form-group">
+                    <label>How did it change your perspective?</label>
+                    <textarea id="reflectionChange" placeholder="What insight or realization did you gain?"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Favorite Quote</label>
+                    <textarea id="reflectionQuote" placeholder="What quote stuck with you?"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Why did this quote matter?</label>
+                    <textarea id="reflectionQuoteWhy" placeholder="What resonated about it?"></textarea>
+                </div>
+                <div style="display: flex; gap: 12px; margin-top: 28px;">
+                    <button type="submit" class="primary">Save Reflection</button>
+                    <button type="button" onclick="closeModal('reflectionModal')">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Emotion options
+        const emotions = ['Joy', 'Sadness', 'Awe', 'Comfort', 'Transformative', 'Thought-Provoking', 'Unsettling', 'Inspiration'];
+        const genres = ['Romance', 'Fantasy', 'Sci-Fi', 'Mystery', 'Non-Fiction', 'Literary', 'Horror', 'Memoir', 'YA'];
+
+        // Initialize
+        let books = JSON.parse(localStorage.getItem('books')) || [];
+        let reflections = JSON.parse(localStorage.getItem('reflections')) || {};
+        let currentBookId = null;
+        let currentCoverImage = null;
+
+        function init() {
+            checkDarkMode();
+            updateDashboard();
+            updateLibrary();
+            updatePatterns();
+            updateReflectionHub();
+            populateEmotionPills();
+            updateGenreFilters();
+            updateQuoteDatabase();
+        }
+
+        function toggleDarkMode() {
+            const html = document.documentElement;
+            html.classList.toggle('dark-mode');
+            localStorage.setItem('darkMode', html.classList.contains('dark-mode'));
+        }
+
+        function checkDarkMode() {
+            const isDarkMode = localStorage.getItem('darkMode') === 'true';
+            if (isDarkMode) {
+                document.documentElement.classList.add('dark-mode');
+            }
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-button').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabName).classList.add('active');
+            event.target.classList.add('active');
+
+            if (tabName === 'dashboard') updateDashboard();
+            if (tabName === 'memoir') updateMemoir();
+            if (tabName === 'patterns') updatePatterns();
+            if (tabName === 'reflection') updateReflectionHub();
+            if (tabName === 'quotes') updateQuoteDatabase();
+        }
+
+        function openModal(id) {
+            document.getElementById(id).classList.add('open');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('open');
+        }
+
+        function openQuickAddModal() {
+            document.getElementById('quickAddForm').reset();
+            document.querySelectorAll('#quickStars .star').forEach(s => s.classList.remove('selected'));
+            document.getElementById('quickRating').value = '0';
+            currentCoverImage = null;
+            document.getElementById('coverPreview').classList.add('hidden');
+            document.getElementById('fileLabel').classList.remove('has-file');
+            openModal('quickAddModal');
+        }
+
+        function previewCover() {
+            const file = document.getElementById('coverImage').files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    currentCoverImage = e.target.result;
+                    document.getElementById('coverPreview').src = currentCoverImage;
+                    document.getElementById('coverPreview').classList.remove('hidden');
+                    document.getElementById('fileLabel').classList.add('has-file');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function setRating(rating, containerId) {
+            document.getElementById(containerId).querySelectorAll('.star').forEach((star, idx) => {
+                if (idx < rating) {
+                    star.classList.add('selected');
+                } else {
+                    star.classList.remove('selected');
+                }
+            });
+            if (containerId === 'quickStars') {
+                document.getElementById('quickRating').value = rating;
+            }
+        }
+
+        function handleQuickAdd(e) {
+            e.preventDefault();
+            const book = {
+                id: Date.now().toString(),
+                title: document.getElementById('quickTitle').value,
+                author: document.getElementById('quickAuthor').value,
+                genre: document.getElementById('quickGenre').value,
+                rating: parseInt(document.getElementById('quickRating').value),
+                status: document.getElementById('quickStatus').value,
+                dateAdded: new Date().toISOString().split('T')[0],
+                year: new Date().getFullYear(),
+                markForReflection: document.getElementById('quickReflection').checked,
+                cover: currentCoverImage || null
+            };
+
+            books.push(book);
+            localStorage.setItem('books', JSON.stringify(books));
+            closeModal('quickAddModal');
+            init();
+        }
+
+        function updateDashboard() {
+            const completed = books.filter(b => b.status === 'completed').length;
+            const avgRating = completed > 0 ? (books.filter(b => b.status === 'completed').reduce((sum, b) => sum + b.rating, 0) / completed).toFixed(1) : '0.0';
+            const changed = Object.values(reflections).filter(r => r.emotion === 'Transformative').length;
+            const totalQuotes = Object.values(reflections).filter(r => r.quote && r.quote.length > 0).length;
+
+            document.getElementById('stat-books').textContent = completed;
+            document.getElementById('stat-rating').textContent = avgRating;
+            document.getElementById('stat-changed').textContent = changed;
+            document.getElementById('stat-quotes').textContent = totalQuotes;
+
+            updateCharts();
+        }
+
+        function updateCharts() {
+            const completed = books.filter(b => b.status === 'completed').sort((a, b) => new Date(a.dateAdded) - new Date(b.dateAdded));
+            const dates = completed.map(b => new Date(b.dateAdded).toLocaleDateString());
+            const ratings = completed.map(b => b.rating);
+            const colors = completed.map(b => {
+                const refl = reflections[b.id];
+                const emotionColors = {
+                    'Joy': '#ffd6e8',
+                    'Sadness': '#b8e6d3',
+                    'Awe': '#cfa6e8',
+                    'Comfort': '#dff5ec',
+                    'Transformative': '#ffd6e8',
+                    'Thought-Provoking': '#8fd3ff',
+                    'Unsettling': '#f7cfe0',
+                    'Inspiration': '#cfa6e8'
+                };
+                return emotionColors[refl?.emotion] || '#8fd3ff';
+            });
+
+            const ctx1 = document.getElementById('emotionChart');
+            if (window.emotionChartInstance) window.emotionChartInstance.destroy();
+            window.emotionChartInstance = new Chart(ctx1, {
+                type: 'line',
+                data: {
+                    labels: dates.length > 0 ? dates : ['No data'],
+                    datasets: [{
+                        label: 'Rating Over Time',
+                        data: ratings.length > 0 ? ratings : [0],
+                        borderColor: '#cfa6e8',
+                        backgroundColor: 'rgba(207, 166, 232, 0.1)',
+                        pointBackgroundColor: colors.length > 0 ? colors : ['#8fd3ff'],
+                        pointRadius: 6,
+                        tension: 0.4,
+                        fill: true,
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { min: 0, max: 5, beginAtZero: true } }
+                }
+            });
+
+            const genreCounts = {};
+            genres.forEach(g => genreCounts[g] = books.filter(b => b.genre === g).length);
+            const nonZeroGenres = Object.entries(genreCounts).filter(([_, count]) => count > 0);
+
+            const ctx2 = document.getElementById('genreChart');
+            if (window.genreChartInstance) window.genreChartInstance.destroy();
+            window.genreChartInstance = new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                    labels: nonZeroGenres.length > 0 ? nonZeroGenres.map(([g]) => g) : ['No data'],
+                    datasets: [{
+                        data: nonZeroGenres.length > 0 ? nonZeroGenres.map(([_, c]) => c) : [1],
+                        backgroundColor: ['#cfa6e8', '#8fd3ff', '#f7cfe0', '#dff5ec', '#b8e6d3', '#ffd6e8', '#f7cfe0', '#8fd3ff']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+
+        function updateLibrary() {
+            const status = document.getElementById('filterStatus').value;
+            const genre = document.getElementById('filterGenre').value;
+
+            let filtered = books;
+            if (status) filtered = filtered.filter(b => b.status === status);
+            if (genre) filtered = filtered.filter(b => b.genre === genre);
+
+            const html = filtered.length === 0 ? '<p style="text-align: center; color: var(--text-secondary); grid-column: 1/-1;">No books found.</p>' : filtered.map(b => `
+                <div class="book-card" onclick="showBookDetail('${b.id}')">
+                    <div class="book-cover">
+                        ${b.cover ? `<img src="${b.cover}" alt="${b.title}">` : `<div class="book-cover-text">${b.title}</div>`}
+                    </div>
+                    <div class="book-info">
+                        <div class="book-title">${b.title}</div>
+                        <div class="book-author">${b.author}</div>
+                        <div class="book-rating">${'★'.repeat(b.rating)}${'☆'.repeat(5-b.rating)}</div>
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('bookGrid').innerHTML = html;
+        }
+
+        function showBookDetail(bookId) {
+            const book = books.find(b => b.id === bookId);
+            const refl = reflections[bookId] || {};
+
+            const html = `
+                ${book.cover ? `<img src="${book.cover}" style="width: 100%; height: 240px; object-fit: cover; border-radius: 8px; margin-bottom: 16px;">` : ''}
+                <div class="book-info">
+                    <p><strong>Title:</strong> ${book.title}</p>
+                    <p><strong>Author:</strong> ${book.author}</p>
+                    <p><strong>Genre:</strong> ${book.genre}</p>
+                    <p><strong>Rating:</strong> ${'★'.repeat(book.rating)}${'☆'.repeat(5-book.rating)} (${book.rating}/5)</p>
+                    <p><strong>Status:</strong> ${book.status}</p>
+                    <p><strong>Date Added:</strong> ${book.dateAdded}</p>
+                </div>
+                ${refl.emotion ? `<hr style="margin: 16px 0; border: none; border-top: 1px solid var(--border);">
+                <div class="book-info">
+                    <h4 style="margin-bottom: 12px; font-weight: 700; color: var(--primary);">Your Reflection</h4>
+                    <p><strong>Emotion:</strong> ${refl.emotion}</p>
+                    ${refl.change ? `<p><strong>Changed your perspective?</strong><br>${refl.change}</p>` : ''}
+                    ${refl.quote ? `<p><strong>Favorite Quote:</strong><br>"${refl.quote}"</p>` : ''}
+                </div>` : ''}
+                <div style="display: flex; gap: 12px; margin-top: 20px;">
+                    <button onclick="showReflectionForm('${bookId}'); closeModal('bookDetailModal');" class="primary">
+                        ${refl.emotion ? 'Edit Reflection' : 'Add Reflection'}
+                    </button>
+                    <button onclick="deleteBook('${bookId}'); closeModal('bookDetailModal');" style="background: #fcebeb; color: #7c5163; border: 1px solid var(--border);">Delete</button>
+                </div>
+            `;
+
+            document.getElementById('bookDetailContent').innerHTML = html;
+            openModal('bookDetailModal');
+        }
+
+        function showReflectionForm(bookId) {
+            currentBookId = bookId;
+            const refl = reflections[bookId] || {};
+            
+            document.getElementById('reflectionEmotion').value = refl.emotion || '';
+            document.getElementById('reflectionChange').value = refl.change || '';
+            document.getElementById('reflectionQuote').value = refl.quote || '';
+            document.getElementById('reflectionQuoteWhy').value = refl.quoteWhy || '';
+
+            updateEmotionPillsDisplay(refl.emotion || '');
+            openModal('reflectionModal');
+        }
+
+        function populateEmotionPills() {
+            const html = emotions.map(e => `
+                <span class="emotion-pill" onclick="selectEmotion('${e}')">${e}</span>
+            `).join('');
+            document.getElementById('emotionPills').innerHTML = html;
+        }
+
+        function updateEmotionPillsDisplay(selected) {
+            document.querySelectorAll('#emotionPills .emotion-pill').forEach(pill => {
+                pill.classList.toggle('selected', pill.textContent === selected);
+            });
+        }
+
+        function selectEmotion(emotion) {
+            document.getElementById('reflectionEmotion').value = emotion;
+            updateEmotionPillsDisplay(emotion);
+        }
+
+        function handleReflection(e) {
+            e.preventDefault();
+            reflections[currentBookId] = {
+                emotion: document.getElementById('reflectionEmotion').value,
+                change: document.getElementById('reflectionChange').value,
+                quote: document.getElementById('reflectionQuote').value,
+                quoteWhy: document.getElementById('reflectionQuoteWhy').value
+            };
+            localStorage.setItem('reflections', JSON.stringify(reflections));
+            closeModal('reflectionModal');
+            init();
+        }
+
+        function updateMemoir() {
+            const currentYear = new Date().getFullYear();
+            const completed = books.filter(b => b.status === 'completed' && b.year === currentYear);
+            
+            if (completed.length === 0) {
+                document.getElementById('memoirContent').innerHTML = '<p style="color: var(--text-secondary); text-align: center;">No books logged for this year yet.</p>';
+                document.getElementById('yearlyContainer').innerHTML = '';
+                return;
+            }
+
+            const totalBooks = completed.length;
+            const avgRating = (completed.reduce((sum, b) => sum + b.rating, 0) / totalBooks).toFixed(1);
+            const highestRatedBooks = completed.filter(b => b.rating === 5).length;
+            const genreCounts = {};
+            genres.forEach(g => genreCounts[g] = completed.filter(b => b.genre === g).length);
+            const genreMost = Object.entries(genreCounts).sort((a, b) => b[1] - a[1])[0];
+            const transformativeCount = Object.entries(reflections).filter(([id, r]) => {
+                const book = books.find(b => b.id === id);
+                return book && book.year === currentYear && r.emotion === 'Transformative';
+            }).length;
+
+            const yearlySummary = `
+                <div class="yearly-summary">
+                    <h3>Your ${currentYear} Reading Summary</h3>
+                    <div class="summary-grid">
+                        <div class="summary-item">
+                            <div class="label">Books Read</div>
+                            <div class="value">${totalBooks}</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="label">Avg Rating</div>
+                            <div class="value">${avgRating}</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="label">5-Star Reads</div>
+                            <div class="value">${highestRatedBooks}</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="label">Transformative</div>
+                            <div class="value">${transformativeCount}</div>
+                        </div>
+                    </div>
+                    <p style="color: var(--text-secondary); margin-bottom: 0;">
+                        Your most-read genre: <strong>${genreMost[0]} (${genreMost[1]} books)</strong>
+                    </p>
+                </div>
+            `;
+            document.getElementById('yearlyContainer').innerHTML = yearlySummary;
+
+            const memoir = `
+                <h3 style="margin-bottom: 16px; font-size: 18px; color: var(--primary);">Your ${currentYear} Reading Journey</h3>
+                <p class="memoir-text">
+                    You've completed <strong>${totalBooks} books</strong> this year, averaging a rating of <strong>${avgRating} out of 5 stars</strong>. 
+                    Your reading has been richly diverse, with <strong>${genreMost[0]}</strong> being your most explored genre.
+                </p>
+                <p class="memoir-text">
+                    ${transformativeCount > 0 ? 
+                        `<strong>${transformativeCount} of your books deeply transformed your perspective</strong>, 
+                        revealing new ways of thinking about the world.` : 
+                        'Each book in your collection represents a moment in time, a conversation with an author, a window into another world.'}
+                </p>
+                <p class="memoir-text">
+                    Your reading tells the story of someone who values growth, reflection, and the magic that happens when we lose ourselves in a good book. 
+                    Keep reading, keep reflecting, and keep building your legacy one page at a time.
+                </p>
+            `;
+
+            document.getElementById('memoirContent').innerHTML = memoir;
+        }
+
+        function generateMemoir() {
+            updateMemoir();
+            switchTab('memoir');
+        }
+
+        function exportMemoirPDF() {
+            alert('PDF export feature coming soon!');
+        }
+
+        function updatePatterns() {
+            const completed = books.filter(b => b.status === 'completed');
+            if (completed.length === 0) {
+                document.getElementById('insightGrid').innerHTML = '<p style="color: var(--text-secondary);">Log books to see patterns.</p>';
+                return;
+            }
+
+            const authorCount = {};
+            completed.forEach(b => {
+                authorCount[b.author] = (authorCount[b.author] || 0) + 1;
+            });
+            const topAuthors = Object.entries(authorCount).sort((a, b) => b[1] - a[1]).slice(0, 3);
+
+            const dnfBooks = books.filter(b => b.status === 'dnf');
+            const dnfRate = ((dnfBooks.length / (completed.length + dnfBooks.length)) * 100).toFixed(1);
+
+            const avgRating = (completed.reduce((sum, b) => sum + b.rating, 0) / completed.length).toFixed(1);
+
+            const insights = [
+                {
+                    title: 'Top Authors',
+                    content: topAuthors.length > 0 ? topAuthors.map(([author, count]) => `${author} (${count})`).join(', ') : 'None yet'
+                },
+                {
+                    title: 'Average Rating',
+                    content: `${avgRating} out of 5 stars`
+                },
+                {
+                    title: 'Did Not Finish Rate',
+                    content: `${dnfRate}% of books`
+                },
+                {
+                    title: 'Most Read Genre',
+                    content: genres.reduce((max, g) => {
+                        const count = completed.filter(b => b.genre === g).length;
+                        return count > (genres.reduce((acc, gg) => {
+                            acc[gg] = completed.filter(b => b.genre === gg).length;
+                            return acc;
+                        }, {})[max.split(' ')[2]] || 0) ? g : max;
+                    })
+                }
+            ];
+
+            const html = insights.map(i => `
+                <div class="insight-card">
+                    <h3>${i.title}</h3>
+                    <p>${i.content}</p>
+                </div>
+            `).join('');
+
+            document.getElementById('insightGrid').innerHTML = html;
+        }
+
+        function updateQuoteDatabase() {
+            const allQuotes = [];
+            Object.entries(reflections).forEach(([bookId, refl]) => {
+                if (refl.quote) {
+                    const book = books.find(b => b.id === bookId);
+                    if (book) {
+                        allQuotes.push({
+                            quote: refl.quote,
+                            book: book.title,
+                            author: book.author,
+                            emotion: refl.emotion,
+                            why: refl.quoteWhy,
+                            bookId: bookId
+                        });
+                    }
+                }
+            });
+
+            filterQuotes(allQuotes);
+        }
+
+        function filterQuotes(allQuotes) {
+            if (!allQuotes) {
+                const quotes = [];
+                Object.entries(reflections).forEach(([bookId, refl]) => {
+                    if (refl.quote) {
+                        const book = books.find(b => b.id === bookId);
+                        if (book) {
+                            quotes.push({
+                                quote: refl.quote,
+                                book: book.title,
+                                author: book.author,
+                                emotion: refl.emotion,
+                                why: refl.quoteWhy,
+                                bookId: bookId
+                            });
+                        }
+                    }
+                });
+                allQuotes = quotes;
+            }
+
+            const searchTerm = document.getElementById('quoteSearch').value.toLowerCase();
+            const emotionFilter = document.getElementById('quoteFilter').value;
+
+            let filtered = allQuotes.filter(q => 
+                q.quote.toLowerCase().includes(searchTerm) &&
+                (emotionFilter === '' || q.emotion === emotionFilter)
+            );
+
+            const html = filtered.length === 0 ? 
+                '<p style="color: var(--text-secondary); text-align: center;">No quotes found.</p>' :
+                filtered.map(q => `
+                    <div class="quote-card">
+                        <div class="quote-text">"${q.quote}"</div>
+                        <div class="quote-attribution">— ${q.book} by ${q.author}</div>
+                        <div class="quote-meta">
+                            <strong>Emotion:</strong> ${q.emotion}
+                            ${q.why ? `<br><strong>Why it mattered:</strong> ${q.why}` : ''}
+                        </div>
+                    </div>
+                `).join('');
+
+            document.getElementById('quoteDatabase').innerHTML = html;
+        }
+
+        function updateReflectionHub() {
+            const needsReflection = books.filter(b => b.markForReflection && !reflections[b.id]);
+            const hasReflected = books.filter(b => reflections[b.id]);
+
+            let html = '';
+
+            if (needsReflection.length > 0) {
+                html += '<div style="margin-bottom: 24px;"><h3 style="margin-bottom: 12px; color: var(--highlight); font-weight: 700;">Books Awaiting Reflection</h3>';
+                html += needsReflection.map(b => `
+                    <div class="reflection-card">
+                        <h3>${b.title}</h3>
+                        <p style="color: var(--text-secondary); margin-bottom: 12px;">${b.author} • ${b.genre}</p>
+                        <button onclick="showReflectionForm('${b.id}')" class="secondary">Reflect Now</button>
+                    </div>
+                `).join('');
+                html += '</div>';
+            }
+
+            if (hasReflected.length > 0) {
+                html += '<div><h3 style="margin-bottom: 12px; color: var(--success); font-weight: 700;">Your Reflections</h3>';
+                html += hasReflected.map(b => {
+                    const refl = reflections[b.id];
+                    return `
+                        <div class="reflection-card">
+                            <h3>${b.title}</h3>
+                            <p style="color: var(--highlight); margin-bottom: 8px;"><strong>${refl.emotion}</strong></p>
+                            ${refl.change ? `<p style="margin-bottom: 8px;"><strong>Impact:</strong> ${refl.change.substring(0, 100)}...</p>` : ''}
+                            ${refl.quote ? `<p style="margin-bottom: 8px; font-style: italic;">"${refl.quote.substring(0, 80)}..."</p>` : ''}
+                        </div>
+                    `;
+                }).join('');
+                html += '</div>';
+            }
+
+            document.getElementById('reflectionContainer').innerHTML = html || '<p style="color: var(--text-secondary);">Mark books for reflection to get started.</p>';
+        }
+
+        function updateGenreFilters() {
+            const select = document.getElementById('filterGenre');
+            const html = genres.map(g => `<option value="${g}">${g}</option>`).join('');
+            select.innerHTML = '<option value="">All Genres</option>' + html;
+        }
+
+        function deleteBook(bookId) {
+            if (confirm('Are you sure? This cannot be undone.')) {
+                books = books.filter(b => b.id !== bookId);
+                delete reflections[bookId];
+                localStorage.setItem('books', JSON.stringify(books));
+                localStorage.setItem('reflections', JSON.stringify(reflections));
+                init();
+            }
+        }
+
+        function exportData() {
+            const data = { books, reflections };
+            const json = JSON.stringify(data, null, 2);
+            const blob = new Blob([json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'reading_legacy_backup.json';
+            a.click();
+        }
+
+        function importData() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            input.onchange = (e) => {
+                const file = e.target.files[0];
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const data = JSON.parse(event.target.result);
+                    books = data.books || [];
+                    reflections = data.reflections || {};
+                    localStorage.setItem('books', JSON.stringify(books));
+                    localStorage.setItem('reflections', JSON.stringify(reflections));
+                    init();
+                    alert('Data imported successfully!');
+                };
+                reader.readAsText(file);
+            };
+            input.click();
+        }
+
+        function clearAllData() {
+            if (confirm('This will delete ALL your books and reflections. This cannot be undone. Are you absolutely sure?')) {
+                localStorage.clear();
+                books = [];
+                reflections = {};
+                init();
+                alert('All data cleared.');
+            }
+        }
+
+        window.onclick = (event) => {
+            if (event.target.classList.contains('modal')) {
+                event.target.classList.remove('open');
+            }
+        };
+
+        init();
+    </script>
+</body>
+</html>
